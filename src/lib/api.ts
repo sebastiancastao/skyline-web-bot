@@ -14,4 +14,6 @@ export function errorResponse(err: unknown): NextResponse {
   return NextResponse.json({ error: `Something went wrong: ${message}` }, { status: 500 });
 }
 
+
+
 export type IdContext = { params: Promise<{ id: string }> };
