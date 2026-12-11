@@ -39,7 +39,7 @@ without an API), and add it to `src/lib/portals/index.ts`.
 
 | Variable | Purpose |
 | --- | --- |
-| `APP_LOGIN_USERNAME` / `APP_LOGIN_PASSWORD` | Login for the whole app (the browser asks for it). Required on Vercel: without it every request gets 503. Locally the app stays open when unset. |
+| `APP_LOGIN_USERNAME` / `APP_LOGIN_PASSWORD` | Optional login for the whole app (the browser asks for it). When unset, the app is open to anyone with its URL, on Vercel too. |
 | `BOT_DATABASE_URL` | Postgres for tasks and their files; falls back to `POSTGRES_URL`, then `DATABASE_URL`. Required on Vercel. Supabase: transaction pooler, port 6543. Tables (`bot_tasks`, `bot_task_files`) are created on first use. Locally, without it, tasks go to `./data` (or `BOT_DATA_DIR`). |
 | `XCELERATOR_PORTAL_BASE_URL` | Default `https://skylinecourierlogistics.com/Xcelerator`. |
 | `XCELERATOR_CALLER_N_USERNAME` / `_PASSWORD` / `_NAME` | Xcelerator logins (N = 1, 2, ...), same as the Query Brain. A task picks one by name. |

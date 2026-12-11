@@ -40,8 +40,8 @@ describe("login not configured", () => {
     expect(passedThrough(call("/"))).toBe(true);
   });
 
-  it("refuses everything on Vercel", () => {
+  it("stays open on Vercel", () => {
     process.env.VERCEL = "1";
-    expect(call("/").status).toBe(503);
+    expect(passedThrough(call("/"))).toBe(true);
   });
 });
