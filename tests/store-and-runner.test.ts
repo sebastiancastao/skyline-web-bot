@@ -1,7 +1,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { botDatabaseUrl } from "@/lib/db";
 import { connectorFor } from "@/lib/portals";
 import type { PortalConnector } from "@/lib/portals/types";
 import { runTask } from "@/lib/task-runner";
@@ -10,6 +11,14 @@ import { applyStep } from "@/lib/tasks";
 import { pgliteDb } from "./pglite";
 
 const PDF_BYTES = Buffer.from("%PDF-1.4 test bol");
+
+beforeEach(() => {
+  for (const key of ["SUPABASE_DB_URL", "BOT_DATABASE_URL", "POSTGRES_URL", "DATABASE_URL", "VERCEL"]) {
+    vi.stubEnv(key, undefined);
+  }
+});
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe.each(["file", "postgres"] as const)("task store on %s", (backend) => {
   let dir: string;
@@ -113,12 +122,39 @@ describe.each(["file", "postgres"] as const)("task store on %s", (backend) => {
 });
 
 describe("task store on Vercel", () => {
+  it("prefers Supabase while accepting an existing PostgreSQL URL", () => {
+    const env = {
+      SUPABASE_DB_URL: " postgres://supabase/postgres ",
+      BOT_DATABASE_URL: "postgres://existing/bot",
+      POSTGRES_URL: "postgres://integration/bot",
+    };
+    expect(botDatabaseUrl(env)).toBe("postgres://supabase/postgres");
+    expect(botDatabaseUrl({ ...env, SUPABASE_DB_URL: " " })).toBe(env.BOT_DATABASE_URL);
+    expect(botDatabaseUrl({ POSTGRES_URL: env.POSTGRES_URL })).toBe(env.POSTGRES_URL);
+  });
+
   it("asks for a database instead of writing files", async () => {
-    process.env.VERCEL = "1";
+    vi.stubEnv("VERCEL", "1");
+    await expect(listTasks()).rejects.toThrow(/SUPABASE_DB_URL/);
+  });
+
+  it("keeps task and file rows inaccessible to the anonymous Supabase role", async () => {
+    const { pg, db, close } = await pgliteDb();
+    setTaskStoreDatabase(db);
     try {
-      await expect(listTasks()).rejects.toThrow(/BOT_DATABASE_URL/);
+      await createTask(
+        { portalId: "practice", action: "upload_document", customerReference: "PRO1", documentType: "BOL" },
+        { name: "bol.pdf", contentType: "application/pdf", bytes: PDF_BYTES },
+      );
+      await pg.exec("CREATE ROLE anon; GRANT SELECT ON bot_tasks, bot_task_files TO anon");
+      await pg.transaction(async (tx) => {
+        await tx.exec("SET LOCAL ROLE anon");
+        expect((await tx.query("SELECT id FROM bot_tasks")).rows).toEqual([]);
+        expect((await tx.query("SELECT id FROM bot_task_files")).rows).toEqual([]);
+      });
     } finally {
-      delete process.env.VERCEL;
+      setTaskStoreDatabase(undefined);
+      await close();
     }
   });
 });

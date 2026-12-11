@@ -1,6 +1,6 @@
 // Where portal tasks and their files are kept.
 //
-//   Postgres when BOT_DATABASE_URL (or POSTGRES_URL / DATABASE_URL) is set:
+//   PostgreSQL when a database URL (e.g. SUPABASE_DB_URL) is set:
 //     bot_tasks       one row per task, the task as JSON
 //     bot_task_files  the uploaded files, as bytes
 //   Otherwise a folder (BOT_DATA_DIR, default ./data): tasks.json + files/.
@@ -39,7 +39,7 @@ function database(): BotDb | undefined {
   const url = botDatabaseUrl();
   if (url) return pgDatabase(url);
   if (process.env.VERCEL) {
-    throw new Error("The task store needs a database on Vercel: set BOT_DATABASE_URL.");
+    throw new Error("The task store needs a database on Vercel: set SUPABASE_DB_URL.");
   }
   return undefined;
 }
@@ -62,6 +62,10 @@ function ensureTables(db: BotDb): Promise<void> {
         bytes bytea NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now()
       )`);
+      // Supabase's Data API can access the public schema. Only the table owner
+      // should read or write these rows through the server connection.
+      await q("ALTER TABLE bot_tasks ENABLE ROW LEVEL SECURITY");
+      await q("ALTER TABLE bot_task_files ENABLE ROW LEVEL SECURITY");
     })
     .catch((err) => {
       ensured = undefined;

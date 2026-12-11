@@ -1,11 +1,7 @@
 // Postgres connection for the task store.
 //
-// On Vercel the filesystem is read-only and not shared between requests, so
-// tasks and their files must live in a database. Any Postgres works
-// (Supabase, Neon, Vercel's Postgres integrations):
-//   BOT_DATABASE_URL   connection string; falls back to POSTGRES_URL, then
-//                      DATABASE_URL, which Vercel's database integrations set.
-//                      For Supabase, use the transaction pooler (port 6543).
+// Use SUPABASE_DB_URL with the transaction pooler on Vercel.
+// Other PostgreSQL connection variables are accepted for existing deployments.
 //
 // Without a connection string the store is a folder of files (local development).
 //
@@ -28,7 +24,9 @@ export type BotDb = {
 export function botDatabaseUrl(
   env: Record<string, string | undefined> = process.env,
 ): string | undefined {
-  return (env.BOT_DATABASE_URL || env.POSTGRES_URL || env.DATABASE_URL)?.trim() || undefined;
+  return [env.SUPABASE_DB_URL, env.BOT_DATABASE_URL, env.POSTGRES_URL, env.DATABASE_URL]
+    .map((value) => value?.trim())
+    .find(Boolean);
 }
 
 function isLocalHost(url: URL): boolean {
@@ -42,15 +40,23 @@ function poolFor(connectionString: string): Pool {
   const pools = (globalPools.__botPgPools ??= new Map());
   let pool = pools.get(connectionString);
   if (!pool) {
-    const url = new URL(connectionString);
+    let url: URL;
+    try {
+      url = new URL(connectionString);
+    } catch {
+      throw new Error("Invalid PostgreSQL connection URL.");
+    }
     const local = isLocalHost(url);
-    // An sslmode in the URL would override the ssl option below, and pg treats
-    // "require" as full certificate verification, which hosted poolers'
-    // certificate chains fail. Connections stay encrypted either way.
-    url.searchParams.delete("sslmode");
+    const supabase = url.hostname.endsWith(".supabase.com") || url.hostname.endsWith(".supabase.co");
+    if (supabase) {
+      url.searchParams.set("sslmode", "verify-full");
+    } else {
+      // Keep the existing TLS defaults for other PostgreSQL deployments.
+      url.searchParams.delete("sslmode");
+    }
     pool = new Pool({
       connectionString: url.toString(),
-      ssl: local ? undefined : { rejectUnauthorized: false },
+      ssl: local || supabase ? undefined : { rejectUnauthorized: false },
       // Serverless: few connections per instance, released quickly.
       max: 3,
       idleTimeoutMillis: 10_000,
