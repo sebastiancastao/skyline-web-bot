@@ -1,0 +1,186 @@
+{
+	"webserviceRequestUUIDv4": "52fe886b-fffd-4159-a421-9962a3690962",
+	"webserviceRequestDateTimeUTC": "2025-08-21T14:06:23Z",
+	"job": {
+		"dangerousGoodsFlag": true,
+		"samedayJobNumber": "SD0000044",
+		"updateFlag": true,
+		"cancelledFlag": null,
+		"jobStatusCode": "SD01",
+		"jobStatusName": "Active",
+		"mawb": null,
+		"manifestId": 3875058,
+		"shipmentId": 13176074,
+		"productCode": "SDJ",
+		"productName": "JETLINE",
+		"serviceTypeCode": "DD",
+		"serviceTypeName": "Door to Door",
+		"commodityDetailsCode": "ICE",
+		"commodityDetailsName": "CARBON DIOXIDE",
+		"totalWeightKg": 1,
+		"totalWeightLb": 2.2,
+		"totalNumberOfPositions": 1,
+		"distanceKm": null,
+		"distanceMi": null,
+		"segmentTypeCode": "AID",
+		"segmentTypeName": "Airport - Import - Customer",
+		"description": "Parts",
+		"assignedDriverLoginname": "excel_se",
+		"vehicleTypeCode": "CAR",
+		"vehicleTypeName": "Car",
+		"packages": [{
+				"quantity": 1,
+				"packageTypeCode": "BOX",
+				"packageTypeName": "Box",
+				"weightKg": 1,
+				"weightLb": 2.2,
+				"lengthCm": 1,
+				"lengthIn": 0.4,
+				"widthCm": 1,
+				"widthIn": 0.4,
+				"heightCm": 1,
+				"heightIn": 0.4,
+				"volumeM3": 0,
+				"volumeCuFt": 0,
+				"tiltable": null,
+				"stackable": null,
+				"dryIceFlag": null,
+				"dryIceWeightKg": null,
+				"dryIceWeightLb": 0,
+				"dryIceViabilityInHours": null,
+				"dryIceTypeCode": null,
+				"dryIceTypeName": null,
+				"dryIceExpiresAtDateTimeTimezone": null,
+				"parts": [{
+						"amount": 2,
+						"partNo": "TEST LK part no",
+						"serialNo": "serial no123",
+						"location": "blub"
+					}, {
+						"amount": 3,
+						"partNo": "TEST LK part no",
+						"serialNo": "serial no1232",
+						"location": "blub2"
+					}
+				],
+				"dangerousGoods": [{
+						"type": null,
+						"unNumber": "1234",
+						"class": "1.1",
+						"contentId": null,
+						"netQty": null,
+						"packageInstruction": "pack instr",
+						"packingGroup": "2"
+					}
+				]
+			}
+		],
+		"customerReferences": [{
+				"referenceTypeCode": "SRN",
+				"referenceTypeName": "SRN",
+				"referenceValue": "customer reference"
+			}, {
+				"referenceTypeCode": "PREF",
+				"referenceTypeName": "Pickup Reference",
+				"referenceValue": "pickup reference"
+			}
+		],
+		"additionalServices": [{
+				"additionalServiceDesciption": "Ride Along"
+			}
+		],
+		"vendor": {
+			"vendorId": 5334611,
+			"vendorName": "Vendor 123",
+			"vendorAddress": "",
+			"vendorCity": "",
+			"vendorPostalCode": "",
+			"vendorCountryCode": ""
+		},
+		"pickUpFrom": {
+			"pickUpLocationName": "IB / ESMAD",
+			"pickUpLocationAddress": "Adolfo Suarez Madrid-Barajas Airport",
+			"pickUpLocationCity": "Madrid",
+			"pickUpLocationPostalCode": null,
+			"pickUpLocationCountryCode": "ES",
+			"customerPickupFromDateTime": "2025-07-16T10:00:00-04:00",
+			"dockHigh": null,
+			"locationType": null,
+			"flightNumber": "IB 362",
+			"airline": "IB",
+			"airportLocation": "FRT",
+			"contactPersonName": null,
+			"contactPersonPhone": null,
+			"pickupInstructions": null
+		},
+		"deliverTo": {
+			"deliveryLocationName": "Enric Granados Auditorium",
+			"deliveryLocationAddress": "Pl. de Josep Prenafeta",
+			"deliveryLocationCity": "Lleida",
+			"deliveryLocationPostalCode": "25004",
+			"deliveryLocationCountryCode": "ES",
+			"customerDeliveryFromDateTime": "2025-07-18T20:15:00+02:00",
+			"dockHigh": null,
+			"locationType": "Business",
+			"flightNumber": null,
+			"airline": null,
+			"airportLocation": null,
+			"airportCutoffDateTime": null,
+			"contactPersonName": "Karl",
+			"contactPersonPhone": "4165456",
+			"deliveryInstructions": null
+		},
+		"openTasksMilestones": [{
+				"milestoneCode": "P2D23",
+				"milestoneName": "Arrival At Recovery Location",
+				"reasonCode": null,
+				"reasonName": null,
+				"plannedDateTime": "2025-07-18T14:26:00+02:00",
+				"actualDateTime": null,
+				"segmentTypeCode": "AID",
+				"segmentTypeName": "Airport - Import - Customer",
+				"remarks": null
+			}, {
+				"milestoneCode": "P2D26",
+				"milestoneName": "Arrival at Delivery Location",
+				"reasonCode": null,
+				"reasonName": null,
+				"plannedDateTime": "2025-07-18T20:01:00+02:00",
+				"actualDateTime": null,
+				"segmentTypeCode": "AID",
+				"segmentTypeName": "Airport - Import - Customer",
+				"remarks": null
+			}, {
+				"milestoneCode": "P2D27",
+				"milestoneName": "Delivered to Consignee",
+				"reasonCode": null,
+				"reasonName": null,
+				"plannedDateTime": "2025-07-18T20:16:00+02:00",
+				"actualDateTime": null,
+				"segmentTypeCode": "AID",
+				"segmentTypeName": "Airport - Import - Customer",
+				"remarks": null
+			}, {
+				"milestoneCode": "P2D43",
+				"milestoneName": "POD uploaded",
+				"reasonCode": null,
+				"reasonName": null,
+				"plannedDateTime": "2025-07-19T20:01:00+02:00",
+				"actualDateTime": null,
+				"segmentTypeCode": "AID",
+				"segmentTypeName": "Airport - Import - Customer",
+				"remarks": null
+			}, {
+				"milestoneCode": "P2D47",
+				"milestoneName": "Costs submitted",
+				"reasonCode": null,
+				"reasonName": null,
+				"plannedDateTime": "2025-07-20T20:01:00+02:00",
+				"actualDateTime": null,
+				"segmentTypeCode": "AID",
+				"segmentTypeName": "Airport - Import - Customer",
+				"remarks": null
+			}
+		]
+	}
+}

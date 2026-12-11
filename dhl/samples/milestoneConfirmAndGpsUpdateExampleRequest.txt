@@ -1,0 +1,9 @@
+{
+  "jobNo": "SD0002225",
+  "vendorID": "5334611",
+  "timeStamp": "2022-04-12T04:05:06-04:0",
+  "reasonCode":"OTOL",
+  "currencyCode":"EUR",
+  "description":"Via API",
+  "costAmount":12.0
+}

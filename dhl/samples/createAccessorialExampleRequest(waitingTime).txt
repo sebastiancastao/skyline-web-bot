@@ -1,0 +1,8 @@
+{
+  "jobNo": "SD0002225",
+  "vendorID": "5334611",
+  "timeStamp": "2022-04-12T04:05:06-04:0",
+  "waitingTime":12.0,
+  "reasonCode":"DWTA",
+  "description":"Via API"
+}
