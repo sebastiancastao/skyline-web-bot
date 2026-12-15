@@ -40,21 +40,45 @@ without an API), and add it to `src/lib/portals/index.ts`.
 The app and its API are public. Anyone with the URL can use the task controls
 and access task data and attached documents.
 
-Connect a Supabase resource to **Production** in Vercel. The Marketplace
-integration supplies `POSTGRES_URL`.
-[Supabase Marketplace setup](https://supabase.com/docs/guides/integrations/vercel-marketplace)
+### Supabase (project URL + service role key)
 
-For a manual connection, copy the **Transaction pooler** URI (port 6543)
-from **Connect** in the Supabase dashboard and set it as the
-`SUPABASE_DB_URL` secret in Vercel. Redeploy after connecting the database.
-The app verifies TLS and creates `bot_tasks` and `bot_task_files` on first use
-with row-level security enabled.
+The task store talks to Supabase over HTTPS, so there is no database
+connection string to get right.
 
-Copy `.env.example` to `.env.local` to use a separate Supabase database locally.
+1. In the Supabase dashboard, open **SQL Editor**, paste
+   [`supabase/schema.sql`](supabase/schema.sql) and run it once. It creates
+   the `bot_tasks` table (row-level security on, closed to the public roles)
+   and the private `portal-bot-files` Storage bucket for the documents. It is
+   safe to run again.
+2. In **Project Settings → API Keys**, copy the project URL and the
+   `service_role` key (or a `sb_secret_…` key). Never the `anon` /
+   `sb_publishable_…` key: the app refuses it.
+3. In Vercel, set them as **Production** secrets `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY`, then redeploy. They take precedence over any
+   database URL below, so a broken `SUPABASE_DB_URL` no longer matters (it can
+   be deleted).
+4. Check that `GET /api/tasks` returns HTTP 200 and a `tasks` array.
+
+The service role key bypasses row-level security: it stays on the server and
+out of logs and source control.
+
+### Alternative: a PostgreSQL connection string
+
+Without the two settings above, the app connects to PostgreSQL directly when
+`SUPABASE_DB_URL` (or `BOT_DATABASE_URL`, `POSTGRES_URL`, `DATABASE_URL`) is
+set. On Vercel this must be Supabase's **Transaction pooler** URI from
+**Connect** (port 6543), with the URL-encoded password in place of the
+placeholder: the direct `db.<ref>.supabase.co` host needs IPv6, which Vercel
+doesn't have. That backend creates `bot_tasks` and `bot_task_files` itself on
+first use.
+
+Locally, with neither, tasks go to `./data` (or `BOT_DATA_DIR`). Copy
+`.env.example` to `.env.local` to use Supabase locally too.
 
 | Variable | Purpose |
 | --- | --- |
-| `SUPABASE_DB_URL` | Server-only PostgreSQL connection for tasks and attached files. If unset, the app uses `BOT_DATABASE_URL`, `POSTGRES_URL`, or `DATABASE_URL` in that order. Vercel requires a database URL. Local development without one uses `./data` (or `BOT_DATA_DIR`). |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Supabase project URL and service role (secret) key, server-only. `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` (from Vercel's Supabase integration) are accepted too. Preferred on Vercel. |
+| `SUPABASE_DB_URL` | Alternative PostgreSQL connection (Transaction pooler URI). If unset, `BOT_DATABASE_URL`, `POSTGRES_URL`, or `DATABASE_URL`, in that order. |
 | `XCELERATOR_PORTAL_BASE_URL` | Default `https://skylinecourierlogistics.com/Xcelerator`. |
 | `XCELERATOR_CALLER_N_USERNAME` / `_PASSWORD` / `_NAME` | Xcelerator logins (N = 1, 2, ...), same as the Query Brain. A task picks one by name. |
 
@@ -62,6 +86,6 @@ Copy `.env.example` to `.env.local` to use a separate Supabase database locally.
 
 ```
 npm run dev     # http://localhost:3000
-npm test        # vitest: rules, store (files and in-memory PostgreSQL), runner
+npm test        # vitest: rules, store (files, in-memory PostgreSQL, stand-in Supabase), runner
 npm run build
 ```

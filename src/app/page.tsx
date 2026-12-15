@@ -39,15 +39,19 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 export default function Home() {
   const [data, setData] = useState<Overview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
+    setRefreshing(true);
     try {
       setData(await api<Overview>("/api/tasks"));
       setLoadError(null);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
@@ -89,7 +93,10 @@ export default function Home() {
       </header>
 
       {loadError && (
-        <p className="mb-6 rounded-md bg-red-50 p-3 text-sm text-red-800">Couldn&apos;t load the tasks: {loadError}</p>
+        <p role="alert" className="mb-6 rounded-md bg-red-50 p-3 text-sm text-red-800">
+          Couldn&apos;t load the tasks. {loadError}
+          {data && " Showing the last successful refresh."}
+        </p>
       )}
       {message && (
         <p className={`mb-6 rounded-md p-3 text-sm ${message.ok ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-800"}`}>
@@ -111,12 +118,16 @@ export default function Home() {
       <section className="mt-10">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-xl font-semibold">Tasks</h2>
-          <button className={`${button} border border-zinc-300 dark:border-zinc-700`} onClick={() => void refresh()}>
-            Refresh
+          <button
+            className={`${button} border border-zinc-300 dark:border-zinc-700`}
+            disabled={refreshing || (!data && !loadError)}
+            onClick={() => void refresh()}
+          >
+            {refreshing ? "Refreshing…" : loadError ? "Try again" : "Refresh"}
           </button>
         </div>
         {!data ? (
-          <p className="text-sm text-zinc-500">Loading…</p>
+          !loadError && <p className="text-sm text-zinc-500">Loading…</p>
         ) : data.tasks.length === 0 ? (
           <p className="text-sm text-zinc-500">No tasks yet.</p>
         ) : (

@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "next": "16.5.1",
     "pg": "^8.23.1",
     "playwright": "^1.65.2",

@@ -7,7 +7,8 @@
 //
 // Server-only.
 
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
+import { TaskError } from "./tasks";
 
 export type SqlQuery = (
   text: string,
@@ -33,6 +34,36 @@ function isLocalHost(url: URL): boolean {
   return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname);
 }
 
+const poolerHint = "In Supabase, copy the Transaction pooler URI (port 6543) from Connect.";
+
+function databaseUrl(connectionString: string): URL {
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    throw new TaskError(`Invalid PostgreSQL connection URL. ${poolerHint}`, 503);
+  }
+  // pg accepts other schemes and can try to open a Postgres socket to the web API.
+  if (url.protocol === "http:" || url.protocol === "https:") {
+    throw new TaskError(`The database setting contains a web URL. ${poolerHint}`, 503);
+  }
+  if (!["postgres:", "postgresql:"].includes(url.protocol) || !url.hostname) {
+    throw new TaskError(`Use a PostgreSQL connection URL. ${poolerHint}`, 503);
+  }
+  if (/^[^.]+\.supabase\.co$/i.test(url.hostname)) {
+    throw new TaskError(`The Supabase project URL cannot accept PostgreSQL connections. ${poolerHint}`, 503);
+  }
+  if (url.hostname.endsWith(".pooler.supabase.com")) {
+    if (!url.username.includes(".") || !["", "5432", "6543"].includes(url.port)) {
+      throw new TaskError(`Check the Supabase pooler username and port. ${poolerHint}`, 503);
+    }
+    if (!url.password || /^(?:%5B|\[)YOUR-(DATABASE-)?PASSWORD(?:%5D|\])$/i.test(url.password)) {
+      throw new TaskError("Set the database password in the Supabase pooler URI.", 503);
+    }
+  }
+  return url;
+}
+
 // One pool per server instance, reused across requests (and hot reloads in dev).
 const globalPools = globalThis as unknown as { __botPgPools?: Map<string, Pool> };
 
@@ -40,12 +71,7 @@ function poolFor(connectionString: string): Pool {
   const pools = (globalPools.__botPgPools ??= new Map());
   let pool = pools.get(connectionString);
   if (!pool) {
-    let url: URL;
-    try {
-      url = new URL(connectionString);
-    } catch {
-      throw new Error("Invalid PostgreSQL connection URL.");
-    }
+    const url = databaseUrl(connectionString);
     const local = isLocalHost(url);
     const supabase = url.hostname.endsWith(".supabase.com") || url.hostname.endsWith(".supabase.co");
     if (supabase) {
@@ -60,24 +86,59 @@ function poolFor(connectionString: string): Pool {
       // Serverless: few connections per instance, released quickly.
       max: 3,
       idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 5_000,
     });
-    pool.on("error", (err: Error) => console.error("Bot database pool error:", err));
+    pool.on("error", logConnectionError);
     pools.set(connectionString, pool);
   }
   return pool;
 }
 
+function logConnectionError(err: Error) {
+  console.error("Task database connection error:", (err as NodeJS.ErrnoException).code ?? err.name);
+}
+
+// Only retry checkout, before any SQL. Two attempts share the old ten-second budget.
+async function connect(pool: Pool): Promise<PoolClient> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await pool.connect();
+    } catch (err) {
+      if (!(err instanceof Error)) throw err;
+      const code = (err as NodeJS.ErrnoException).code;
+      if (err.message === "Connection terminated due to connection timeout" || code === "ETIMEDOUT") continue;
+      // Driver messages can contain the host or account name. Keep those out of the public API.
+      logConnectionError(err);
+      if (code === "28P01") {
+        throw new TaskError("Database authentication failed. Check the database username and password.", 503);
+      }
+      throw new TaskError("The task database is unavailable. Try refreshing in a moment.", 503);
+    }
+  }
+  console.error("Task database connection timed out twice. Check the database host and port.");
+  throw new TaskError("The task database did not respond. Try refreshing in a moment.", 503);
+}
+
 /** A BotDb backed by node-postgres. */
 export function pgDatabase(connectionString: string): BotDb {
   const pool = poolFor(connectionString);
+  async function withClient<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await connect(pool);
+    client.on("error", logConnectionError);
+    try {
+      return await fn(client);
+    } finally {
+      client.off("error", logConnectionError);
+      client.release();
+    }
+  }
+
   return {
-    query: async (text, params) => {
-      const res = await pool.query(text, params);
+    query: (text, params) => withClient(async (client) => {
+      const res = await client.query(text, params);
       return { rows: res.rows };
-    },
-    transaction: async (fn) => {
-      const client = await pool.connect();
+    }),
+    transaction: (fn) => withClient(async (client) => {
       try {
         await client.query("BEGIN");
         const result = await fn(async (text, params) => {
@@ -89,9 +150,7 @@ export function pgDatabase(connectionString: string): BotDb {
       } catch (err) {
         await client.query("ROLLBACK").catch(() => undefined);
         throw err;
-      } finally {
-        client.release();
       }
-    },
+    }),
   };
 }

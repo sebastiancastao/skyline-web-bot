@@ -6,21 +6,40 @@ import { botDatabaseUrl } from "@/lib/db";
 import { connectorFor } from "@/lib/portals";
 import type { PortalConnector } from "@/lib/portals/types";
 import { runTask } from "@/lib/task-runner";
-import { createTask, getTask, getTaskFile, listTasks, setTaskStoreDatabase, updateTask } from "@/lib/task-store";
+import {
+  createTask,
+  getTask,
+  getTaskFile,
+  listTasks,
+  setTaskStoreDatabase,
+  setTaskStoreSupabase,
+  updateTask,
+} from "@/lib/task-store";
 import { applyStep } from "@/lib/tasks";
+import { fakeSupabase } from "./fake-supabase";
 import { pgliteDb } from "./pglite";
 
 const PDF_BYTES = Buffer.from("%PDF-1.4 test bol");
 
 beforeEach(() => {
-  for (const key of ["SUPABASE_DB_URL", "BOT_DATABASE_URL", "POSTGRES_URL", "DATABASE_URL", "VERCEL"]) {
+  for (const key of [
+    "SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_SECRET_KEY",
+    "SUPABASE_DB_URL",
+    "BOT_DATABASE_URL",
+    "POSTGRES_URL",
+    "DATABASE_URL",
+    "VERCEL",
+  ]) {
     vi.stubEnv(key, undefined);
   }
 });
 
 afterEach(() => vi.unstubAllEnvs());
 
-describe.each(["file", "postgres"] as const)("task store on %s", (backend) => {
+describe.each(["file", "postgres", "supabase"] as const)("task store on %s", (backend) => {
   let dir: string;
   let pg: Awaited<ReturnType<typeof pgliteDb>> | undefined;
 
@@ -31,9 +50,11 @@ describe.each(["file", "postgres"] as const)("task store on %s", (backend) => {
       pg = await pgliteDb();
       setTaskStoreDatabase(pg.db);
     }
+    if (backend === "supabase") setTaskStoreSupabase(fakeSupabase().client);
   });
   afterEach(async () => {
     setTaskStoreDatabase(undefined);
+    setTaskStoreSupabase(undefined);
     await pg?.close();
     pg = undefined;
     delete process.env.BOT_DATA_DIR;
@@ -136,6 +157,11 @@ describe("task store on Vercel", () => {
   it("asks for a database instead of writing files", async () => {
     vi.stubEnv("VERCEL", "1");
     await expect(listTasks()).rejects.toThrow(/SUPABASE_DB_URL/);
+  });
+
+  it("rejects a Supabase REST URL before opening a database connection", async () => {
+    vi.stubEnv("SUPABASE_DB_URL", "https://example.supabase.co/rest/v1/");
+    await expect(listTasks()).rejects.toThrow(/Transaction pooler URI/);
   });
 
   it("keeps task and file rows inaccessible to the anonymous Supabase role", async () => {

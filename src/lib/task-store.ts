@@ -1,21 +1,25 @@
-// Where portal tasks and their files are kept.
+// Where portal tasks and their files are kept, in this order of preference:
 //
+//   Supabase over HTTPS when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are
+//   set (supabase-store.ts): table bot_tasks, documents in Storage.
 //   PostgreSQL when a database URL (e.g. SUPABASE_DB_URL) is set:
 //     bot_tasks       one row per task, the task as JSON
 //     bot_task_files  the uploaded files, as bytes
 //   Otherwise a folder (BOT_DATA_DIR, default ./data): tasks.json + files/.
-//   On Vercel there is no usable folder, so a database is required there.
+//   On Vercel there is no usable folder, so Supabase or a database is required.
 //
 // Every change to a task goes through updateTask, which holds a lock on that
-// task (a row lock in Postgres, a queue in the file backend) so two clicks on
-// "Run" can't both start it.
+// task (a version check in Supabase, a row lock in Postgres, a queue in the
+// file backend) so two clicks on "Run" can't both start it.
 //
 // Server-only.
 
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { botDatabaseUrl, pgDatabase, type BotDb, type SqlQuery } from "./db";
+import { supabaseClient, supabaseSettings, supabaseTaskStore, type SupabaseTaskStore } from "./supabase-store";
 import { TaskError, type PortalTask, type TaskFileInfo } from "./tasks";
 
 export type StoredFile = TaskFileInfo & { bytes: Buffer };
@@ -34,12 +38,28 @@ export function setTaskStoreDatabase(db: BotDb | undefined) {
   ensured = undefined;
 }
 
+let supabaseOverride: SupabaseClient | undefined;
+
+/** Tests: use this Supabase client (or, with undefined, go back to the environment). */
+export function setTaskStoreSupabase(client: SupabaseClient | undefined) {
+  supabaseOverride = client;
+}
+
+function supabaseStore(): SupabaseTaskStore | undefined {
+  if (supabaseOverride) return supabaseTaskStore(supabaseOverride);
+  if (override) return undefined; // a test database is plugged in
+  const settings = supabaseSettings();
+  return settings && supabaseTaskStore(supabaseClient(settings));
+}
+
 function database(): BotDb | undefined {
   if (override) return override;
   const url = botDatabaseUrl();
   if (url) return pgDatabase(url);
   if (process.env.VERCEL) {
-    throw new Error("The task store needs a database on Vercel: set SUPABASE_DB_URL.");
+    throw new Error(
+      "The task store needs Supabase on Vercel: set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_DB_URL).",
+    );
   }
   return undefined;
 }
@@ -120,6 +140,8 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
 
 /** All tasks, newest first. */
 export async function listTasks(limit = 200): Promise<PortalTask[]> {
+  const sb = supabaseStore();
+  if (sb) return sb.list(limit);
   const db = database();
   if (db) {
     await ensureTables(db);
@@ -131,6 +153,8 @@ export async function listTasks(limit = 200): Promise<PortalTask[]> {
 }
 
 export async function getTask(id: string): Promise<PortalTask | undefined> {
+  const sb = supabaseStore();
+  if (sb) return sb.get(id);
   const db = database();
   if (db) {
     await ensureTables(db);
@@ -165,6 +189,12 @@ export async function createTask(
     file: fileInfo,
     history: [{ at, status: "waiting_approval", message: "Created." }],
   };
+
+  const sb = supabaseStore();
+  if (sb) {
+    await sb.create(task, file);
+    return task;
+  }
 
   const db = database();
   if (db) {
@@ -202,6 +232,8 @@ export async function createTask(
  * the new one, or throws to leave it as it was.
  */
 export async function updateTask(id: string, change: (task: PortalTask) => PortalTask): Promise<PortalTask> {
+  const sb = supabaseStore();
+  if (sb) return sb.update(id, change);
   const db = database();
   if (db) {
     await ensureTables(db);
@@ -225,6 +257,8 @@ export async function updateTask(id: string, change: (task: PortalTask) => Porta
 }
 
 export async function getTaskFile(info: TaskFileInfo): Promise<StoredFile | undefined> {
+  const sb = supabaseStore();
+  if (sb) return sb.getFile(info);
   const db = database();
   if (db) {
     await ensureTables(db);
